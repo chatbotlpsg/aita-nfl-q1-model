@@ -26,3 +26,18 @@ The demo runs without any external data or API key. `odds-nfl-q1` is also instal
 7. Paper research and independent grading/CLV review before any production consideration.
 
 See `CLAUDE.md` and `docs/DATA_CONTRACT.md`. Historical coverage and model performance are unverified.
+
+## Odds API research layer (`nfl_q1/odds_api.py`)
+
+Read-only and credit-guarded. The key comes from `.env` (`ODDS_API_KEY` or `odds_api`) and is never printed or saved.
+
+```bash
+python -m nfl_q1 odds check     # key + quota, 0 credits
+python -m nfl_q1 odds events    # upcoming NFL event IDs, 0 credits
+python -m nfl_q1 odds scan                                            # dry run: next Sunday's slate + cost
+python -m nfl_q1 odds scan --date 2026-12-06 --execute --max-credits 48   # Q1 2-way + 3-way ML, spreads, totals (4 credits/game)
+python -m nfl_q1 odds historical-event-odds --event-id ID --date 2025-09-07T16:00:00Z   # dry run: shows cost
+python -m nfl_q1 odds historical-event-odds --event-id ID --date 2025-09-07T16:00:00Z --execute --max-credits 10
+```
+
+Paid commands are dry runs unless `--execute` is given, and they are refused before sending if the cost is above `--max-credits` or above the remaining quota. Raw responses go to `data/raw/odds_api/` (gitignored) with timestamps, parameters, quota and SHA-256. This layer does not collect closing lines (Muse) or compute EV/CLV (Trading Agent).
