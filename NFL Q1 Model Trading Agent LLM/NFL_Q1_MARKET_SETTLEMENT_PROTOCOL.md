@@ -1,0 +1,8 @@
+# NFL Q1 settlement and identity
+Verify the book's exact first-quarter rule, including tie/refund and postponement policy before any price comparison or grade. Only official score at end of Q1, never halftime/final. Use official period line score or corroborated play-by-play; plays crossing the boundary use official quarter attribution, not wall clock or final score. Cancelled, abandoned, rescheduled, incomplete or disputed Q1: PENDING/VOID only with rule evidence. No assumed void.
+
+- 3-way Q1 winner: home/away/draw mutually exclusive; P(H)+P(A)+P(T)=1. A tied Q1 is a win for draw, losses for team sides. Fair decimal 1/p on unconditional outcome probability.
+- 2-way Q1 ML where tie is push: team win/loss/tie = win/loss/push; fair decimal (1-push)/win; conditional win p_win/(1-p_push). Some books use other rules; unknown rule => SETTLEMENT_RULE_UNVERIFIED. Do not devig 2-way prices against unconditional probabilities, compare equivalent settlements only. If 100% push, fair price undefined.
+- Q1 ATS: for selected team, margin = Q1 points_for - points_against + signed spread; >0 win, =0 push, <0 loss. Example 3–0 with -3 push. Opposing side reverses sign. Exact -2.5 and -3 distinct.
+- Q1 total: Q1 home+away; compare with line for chosen over/under; equality push for whole points. Example 7+3, O10 push, O9.5 win. Half points never push. Use frozen probabilities at exact line only; no unpriced alt extrapolation.
+- Never conflate moneyline, DNB, spread 0, 3-way handicap or period-specific market even if payouts happen to align. Exact book, period, settlement, side, point and event IDs mandatory. Q1 market names (e.g. proposed spreads_q1) must be confirmed by provider; no claim of coverage for ML/totals. No full-game proxy.

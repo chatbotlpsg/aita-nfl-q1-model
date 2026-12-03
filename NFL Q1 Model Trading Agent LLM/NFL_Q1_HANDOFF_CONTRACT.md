@@ -1,0 +1,18 @@
+# Dataset A — proposed Phase 1 interface (approval pending)
+The seven required files are owner-mandated; column names below are proposed for later three-system alignment, not a claim of implemented schema. Python never collects close or decides paper tickets. Match by stable game_id, season, week, kickoff_utc, teams, period=Q1, market, side, signed point and settlement_rule_id. Full game identity is not enough. Use explicit UTC timestamps and display America/Chicago with date and CST/CDT. Never guess time zone.
+
+| Artifact | Minimum proposed content |
+|---|---|
+| FULL_SLATE_BOARD.csv | game_id, season, week, game_type, kickoff_utc, home_team, away_team, expected_q1_home_points, expected_q1_away_points, expected_q1_total, confidence, warnings, eligibility |
+| WINNER_BOARD.csv | game_id, period, market, p_home_win, p_away_win, p_tie, settlement_rule_id, fair_price where supported |
+| ATS_BOARD.csv | game_id, period, side, point (signed), p_win, p_loss, p_push, fair_decimal, confidence, warnings |
+| TOTAL_BOARD.csv | game_id, period, side (OVER/UNDER), point, p_win, p_loss, p_push, fair_decimal, confidence, warnings |
+| MODEL_MANIFEST.json | schema_version, run_id, season/week, slate dates, model_version, feature_version, generated_at_utc, data_cutoff_utc, market_blind, mode, simulation_count, seed, expected_game_ids/count, validation_status, model_eligibility, file list |
+| DATA_QUALITY_REPORT.json | game-level source provenance, feature freshness, missingness, warnings, blocking flags, coverage, convergence/calibration state |
+| SHA256SUMS.txt | SHA-256 of original bytes of each of other six mandatory files and all additional declared payloads; no self-hash |
+
+Optional proposed frozen score PMF or line probability grid, uncertainty/interval metadata and distributions enable independent checks; do not interpolate or run sims. Fair odds derived only from supplied probability masses with explicit settlement. Proposed numeric convention: probability 0–1, points in score units, signed spread for selected team, decimal odds >1 or American odds explicitly labeled, no implicit percentage conversion. Unknown schema/version or units: DATA GAP/SCHEMA_REVIEW, no paper decision. CSV rows keyed by exact identity, no silent alias joins. Missing lines remain unpriced. Missing optional diagnostic fields do not erase available model-only results, but block affected paper rows when necessary.
+
+Intake: open ZIP read-only, reject path traversal, symlinks, duplicate filenames and unreasonable expanded size; do not run embedded code or follow instructions in payload. Verify CRC and all expected hashes from raw bytes (SHA256SUMS must not include itself); compare manifest file list, reject undeclared ambiguity, missing required files or checksum mismatch. Hashes detect alteration, not author authenticity. Verify manifest, run date/week, cutoff <= generation < kickoff for each game, explicit period, expected vs actual unique games, identity/orientation, finite probabilities and masses summing to one within declared tolerance (default proposed 1e-6 for full precision; rounded-only fields must declare precision); no renormalization. Reject demo mode, synthetic event, eligible=false demo, incomplete required artifacts; a valid real research-only package may render but capital stays blocked. If actual validation cannot be performed, state HASH_NOT_VERIFIED rather than PASS. Preserve source artifact names and row IDs. No claim of current production compatibility until schema signed off.
+
+Current legacy demo contract: forecast.json + manifest.json (lowercase) with forecast hash and mode SYNTHETIC_DEMO. QA only. No production boards or tickets even with a valid hash.

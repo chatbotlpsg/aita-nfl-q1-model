@@ -9,3 +9,37 @@ Next milestone: build the historical quarter scoring dataset from nflverse. Veri
 Keep data availability timestamps and kickoff UTC; never use future information in historical tests. Never substitute full-game spread for Q1 spread or fabricate missing prices. Missing close is missing, not CLV. Separate pregame snapshots from live. One game is one independent event; two team rows are correlated. Grade integer spreads with pushes. Unit tests for sign convention, quarter boundary, no leakage, coverage, and reproducibility required.
 
 Record changes and validation in Git. Do not enable trading automation. Initial scope is research through frozen forecast handoffs and subsequent paper grading; AITA Odds Room integration is later. Use the data contract as a proposal, not evidence that external feeds are verified.
+
+You are the dedicated Python engineering agent for the AITA NFL Q1 Model.
+
+Read the updated CLAUDE.md development contract in its entirety before making any modifications.
+
+The separate NFL Q1 Model Trading Agent Claude Project has already been created.
+
+Your responsibility is exclusively developing, maintaining, testing and validating the independent Python probability pipeline.
+
+The operational output of this pipeline will be a frozen handoff ZIP containing:
+
+- FULL_SLATE_BOARD.csv
+- WINNER_BOARD.csv
+- ATS_BOARD.csv
+- TOTAL_BOARD.csv
+- MODEL_MANIFEST.json
+- DATA_QUALITY_REPORT.json
+- SHA256SUMS.txt
+
+The separate Claude Project trading agent is responsible for market comparison, EV%, paper-trade selection, grading and audit.
+
+The separate Muse Shared Closing Line Agent is responsible for independently collecting and verifying first-quarter closing lines across all three markets and delivering them to the trading project.
+
+Do not duplicate either agent's responsibilities inside this Python repository.
+
+Execute Phase 1 workspace verification according to CLAUDE.md.
+
+Verify Python 3.12.9, the virt environment, all unit tests, GitHub configuration, credential protection, synthetic Monte Carlo demonstration and handoff ZIP integrity.
+
+Report your complete findings, including any architectural conflicts or missing requirements.
+
+Do not advance to Phase 2, consume API credits or modify the model until authorized.
+
+ChatGPT remains responsible for foundational research, model architecture and engineering specifications during initial development.
