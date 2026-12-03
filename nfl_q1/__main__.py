@@ -44,7 +44,12 @@ def _add_odds_commands(sub):
 def _run_odds(args) -> int:
     from .odds_api import (OddsApiClient, OddsApiError, CreditGuardError, NFL, estimate_cost,
                            load_api_key, save_snapshot)
+    from .odds_api import PAID_CALLS_FROZEN
     cmd = args.odds_command
+    if getattr(args, "execute", False) and PAID_CALLS_FROZEN:
+        print("REFUSED (no request sent): paid Odds API calls are frozen for Phase 2 "
+              "(nfl_q1/odds_api.py PAID_CALLS_FROZEN). Owner authorization required to lift.", file=sys.stderr)
+        return 3
     try:
         if cmd in ("event-odds", "historical-events", "historical-event-odds"):
             kind = cmd.replace("-", "_")
@@ -189,6 +194,12 @@ def main():
     demo.add_argument("--seed", type=int, default=42)
     demo.add_argument("--handoff", type=Path)
     _add_odds_commands(sub)
+    hist = sub.add_parser("history", help="Historical NFL Q1 data engine (free sources, no Odds API)")
+    hsub = hist.add_subparsers(dest="history_command", required=True)
+    hb = hsub.add_parser("build", help="Download/cache nflverse + ESPN, reconcile Q1 scores, write datasets")
+    hb.add_argument("--seasons", default="2016-2026", help="e.g. 2025 or 2016-2026")
+    hb.add_argument("--data-root", type=Path, default=Path("data"))
+    hb.add_argument("--no-refresh", action="store_true", help="Use cached files even for the latest season")
     args = parser.parse_args()
     if args.command == "teams":
         print(json.dumps({"count": len(TEAMS), "teams": TEAMS}, indent=2))
@@ -199,6 +210,16 @@ def main():
         print(json.dumps(result, indent=2))
     elif args.command == "odds":
         sys.exit(_run_odds(args))
+    elif args.command == "history":
+        from .history import build
+        a, _, b = args.seasons.partition("-")
+        seasons = list(range(int(a), int(b or a) + 1))
+        report = build(seasons, args.data_root, refresh_current=not args.no_refresh,
+                       log=lambda m: print(m, file=sys.stderr))
+        r = report["reconciliation"]
+        print(json.dumps({"validation_status": report["validation_status"], "blocking_flags": report["blocking_flags"],
+                          **{k: r[k] for k in ("scheduled_reg_games", "valid_played_games", "reconciled_games",
+                                               "reconciled_rate_of_valid_played", "status_counts")}}, indent=2))
 
 
 if __name__ == "__main__":

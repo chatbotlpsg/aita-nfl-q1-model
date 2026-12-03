@@ -17,6 +17,3 @@ dist/
 !/reports/.gitkeep
 /handoffs/*
 !/handoffs/.gitkeep
-
-# Local virtual environment
-virt/

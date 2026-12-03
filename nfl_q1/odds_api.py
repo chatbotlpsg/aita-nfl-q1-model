@@ -28,6 +28,9 @@ NFL = "americanfootball_nfl"
 KEY_NAMES = ("ODDS_API_KEY", "ODDS_API")  # matched case-insensitively
 Q1_MARKETS = ("h2h_q1", "h2h_3_way_q1", "spreads_q1", "totals_q1")
 DEFAULT_SNAPSHOT_DIR = Path("data") / "raw" / "odds_api"
+# Phase 2 (2026-12-03): no paid calls authorized. The CLI refuses --execute while True.
+# Research/backtesting use only; production forecasts must never read current prices.
+PAID_CALLS_FROZEN = True
 
 # (status, headers, body). Injectable so tests never touch the network.
 Transport = Callable[[str, float], tuple[int, dict, bytes]]
