@@ -43,3 +43,15 @@ Report your complete findings, including any architectural conflicts or missing 
 Do not advance to Phase 2, consume API credits or modify the model until authorized.
 
 ChatGPT remains responsible for foundational research, model architecture and engineering specifications during initial development.
+
+## Mandatory operational handoff workflow (V0.4.0)
+
+Individual kickoff-slate handoffs are the default deliverable; a full-week ZIP is research-only. Use exactly these commands:
+
+- `python -m nfl_q1 model slates --season <S> --week <W>`: list slates from the actual schedule (America/Chicago).
+- `python -m nfl_q1 model handoff --season <S> --week <W> --slate <TNF|SUN_EARLY|SUN_LATE|SNF|MNF|SAT_EARLY|SAT_LATE|SAT_NIGHT|INTERNATIONAL|SPECIAL> --sims 500000`: freeze one slate before its first kickoff.
+- `python -m nfl_q1 model handoff --season <S> --week <W> --all-slates --sims 500000`: every slate not yet kicked off (started slates are refused).
+- `python -m nfl_q1 model split-handoff --source <weekly zip>`: split an existing frozen weekly handoff without re-simulation.
+- `python -m nfl_q1 model handoff --season <S> --week <W> --full-week --sims 500000`: research-only weekly archive.
+
+Rules: one game belongs to exactly one slate; never hardcode matchups; prediction cutoff = slate first kickoff; train only on games completed before the actual freeze; never generate a prospective package after kickoff; never backdate or manufacture timestamps (build start, prediction cutoff, forecast freeze and package creation are recorded separately); never overwrite a frozen package; children of a split carry the parent ZIP SHA-256 and run ID and byte-identical probability rows. A package is `PREGAME_VERIFIED` only with an independent third-party timestamp of its hash before kickoff; otherwise `PREGAME_UNVERIFIED` or `RETROSPECTIVE`. Python does not do market comparison, EV, paper decisions, grading (Trading Agent) or close collection (Muse).

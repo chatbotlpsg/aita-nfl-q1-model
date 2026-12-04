@@ -17,15 +17,15 @@ python -m nfl_q1 demo --sims 500000 --handoff handoffs/demo.zip
 
 The demo runs without any external data or API key. `odds-nfl-q1` is also installed as a console script. The synthetic output is **not a forecast**. The ZIP refuses overwrite; choose a different file name for repeat runs. No live orders or network requests are implemented. No real historical prices or scores are bundled. `.env`, datasets, reports and handoffs are ignored by Git. Check provider licenses before storing data.
 
-## Development sequence
+## Development sequence (roadmap, revised Dec 3, 2026)
 
-1. GitHub private repository and local test gate.
-2. Confirm SportsDatabase export and NFL Q1 market coverage; implement nflverse historical score acquisition and verification.
-3. Acquire timestamped `spreads_q1` sample with explicit credit budget; reconcile scores, lines, prices, and event IDs.
-4. Build 32-team trend tables and chronological, leakage-free feature sets; audit missingness, pushes and duplicates.
-5. Fit scoring and possession models, compare with simple baselines, and test walk-forward against actual historical prices. Default target: 500,000 simulations per matchup.
-6. Freeze market-blind Python output with manifest, version, feature cutoff, hashes and warnings. Add separate pricing and audit packages; Claude Project is a consumer, not the source of probabilities.
-7. Paper research and independent grading/CLV review before any production consideration.
+1. ~~GitHub private repository and local test gate.~~ Done (Phase 1).
+2. ~~nflverse historical Q1 score acquisition and independent ESPN verification.~~ Done (Phase 2, V0.2.0).
+3. ~~Point-in-time features; M0/M1/M2 joint-score models; 500,000-sim Monte Carlo; walk-forward validation 2018-2025; tie, margin and total calibration; fair odds on fixed Q1 line grids; research four-board handoff.~~ Done (Phase 3, V0.3.0, `RESEARCH_ONLY`).
+4. **Deferred:** all third-party historical Q1 odds acquisition (SportsDatabase, EndzoneAPI, SportsDataIO, Odds API historical). No purchases, adapters or provider research until re-authorized. Consequence: no historical profitability, EV or CLV evaluation is possible; model quality is measured on scores only.
+5. Prospective evidence instead of purchased history: frozen pregame handoffs each week, with Q1 closing lines collected independently by the Muse Closing Line Agent and compared/graded by the NFL Q1 Model Trading Agent (paper only).
+6. Model approval review (owner + ChatGPT) on accumulated prospective calibration before the `RESEARCH_ONLY` label is lifted. The 2026 holdout remains sealed until that review.
+7. Paper research and independent grading/CLV review before any production consideration. No trading automation.
 
 See `CLAUDE.md` and `docs/DATA_CONTRACT.md`. Historical coverage and model performance are unverified.
 
@@ -64,6 +64,38 @@ A game's Q1 score is published only when the play-by-play end-of-Q1 score equals
 
 Module layout departs slightly from the Phase 2 proposal: `data_sources/cache.py` (download provenance), `data_sources/espn.py` (independent box score) and `history.py` (pipeline orchestration) were added; leakage-safe pregame features live in `features/team_profiles.py`.
 
+## Slate handoffs (V0.4.0): default operational workflow
+
+One frozen seven-file handoff **per kickoff slate**, not per week. Slates come from actual schedule kickoff times converted to America/Chicago (DST handled by tz database). Classes: `TNF`, `SUN_EARLY` (11:00-13:59 CT), `SUN_LATE` (14:00-17:59, so 3:05 and 3:25 share a slate), `SNF` (18:00+), `MNF` (17:00+, multiple Monday games share one slate), `SAT_EARLY` / `SAT_LATE` / `SAT_NIGHT`, `INTERNATIONAL` (local kickoff before 11:00), `SPECIAL` (Thanksgiving, Black Friday, Christmas Eve/Day, New Year's Day, configured extra dates, and any kickoff outside a standard window such as a postponed game moved to Tuesday). Games with no kickoff time (postponed/TBD) are skipped and reported. Every game belongs to exactly one slate. `FULL_WEEK` is a research-only archive. Windows are configurable with `--windows windows.json` (fields of `SlateWindows` in `nfl_q1/model/slates.py`).
+
+```bash
+python -m nfl_q1 model slates --season 2026 --week 13                                   # list slates
+python -m nfl_q1 model handoff --season 2026 --week 13 --slate TNF --sims 500000         # one slate
+python -m nfl_q1 model handoff --season 2026 --week 13 --slate SUN_EARLY --sims 500000
+python -m nfl_q1 model handoff --season 2026 --week 13 --slate SUN_LATE --sims 500000
+python -m nfl_q1 model handoff --season 2026 --week 13 --all-slates --sims 500000        # every slate not yet kicked off
+python -m nfl_q1 model handoff --season 2026 --week 13 --full-week --sims 500000         # research archive
+python -m nfl_q1 model split-handoff --source handoffs/NFL_Q1_RESEARCH_2026_W13_31c105f35cb537b1.zip   # split a frozen weekly ZIP
+```
+
+- **Independent freeze per slate.** Prediction cutoff = the slate's first kickoff. Training uses only games that kicked off before the cutoff *and* finished (kickoff + 4.5 h) before the actual freeze time, so games still in progress and the target games are excluded. A slate whose first kickoff has passed is refused (`REFUSED_POST_KICKOFF`). M2 and 500,000 simulations are unchanged. No sportsbook price is read.
+- **Timestamps are separate and never backdated:** `build_started_at_utc`, `prediction_cutoff_utc`, `data_cutoff_utc`, `forecast_freeze_utc` (wall clock when simulation finished) and `package_created_at_utc`.
+- **Split packages** filter the parent's CSV rows byte-for-byte (no re-simulation), keep the parent freeze time, training cutoff, model version and run ID, add `parent.zip_sha256` / `parent.run_id`, record their own creation time, and recompute SHA256SUMS and the ZIP hash. The parent ZIP is never modified.
+- **Provenance per game:** `PREGAME_VERIFIED` only when an independent third-party timestamp of the parent hash precedes kickoff (`--parent-anchor-utc/--parent-anchor-ref`); `PREGAME_UNVERIFIED` when frozen before kickoff by its own clock only; `RETROSPECTIVE` when there is no evidence it existed before kickoff.
+- **Layout:** `handoffs/YYYY/WXX/NFL_Q1_<season>_W<week>_<MMDD>_<SLATE>_V<model version>_<run_id>.zip`; packages are never overwritten. Local append-only index `handoffs/SLATE_INDEX.csv` (outside the ZIPs): path, game count and ids, kickoff, cutoff, freeze and creation times, model version, run IDs, parent hash, provenance, ZIP SHA-256.
+- Engineering report: `docs/SLATE_HANDOFF_ENGINEERING_REPORT.md`.
+
+## Independent probability engine (V0.3.0, research only)
+
+```bash
+python -m nfl_q1 model tune          # M1/M2 hyperparameters on 2018-2021 only (~5 min)
+python -m nfl_q1 model validate      # walk-forward 2018-2025, frozen config, 2026 sealed (~5 min)
+python -m nfl_q1 model convergence   # Monte Carlo convergence + same-seed reproducibility
+python -m nfl_q1 model boards --season 2026 --week 14 --frozen-at 2026-12-03T12:00:00Z   # weekly research boards (superseded by slate handoffs)
+```
+
+Models: M0 league empirical joint score (benchmark), M1 gamma-Poisson team scoring (independent teams, exact PMF), M2 opponent-adjusted drive simulation on the 900-second Q1 clock (selected). Every board comes from one 61x61 joint Q1 score PMF per game (M2, 500,000 simulations, per-game seed `SeedSequence([seed, crc32(game_id)])`). The handoff ZIP contains exactly `FULL_SLATE_BOARD.csv`, `WINNER_BOARD.csv` (3-way and tie-push 2-way rows), `ATS_BOARD.csv` (home -7.5..+7.5), `TOTAL_BOARD.csv` (2.5..17.5), `MODEL_MANIFEST.json`, `DATA_QUALITY_REPORT.json`, `SHA256SUMS.txt`; it is byte-reproducible for the same inputs, config, seed, sims and `--frozen-at`, and is never overwritten. No sportsbook price is read. Every row is `RESEARCH_ONLY_NOT_APPROVED`. Results: `docs/PHASE3_ENGINEERING_REPORT.md`.
+
 ## Reproducibility
 
-A reproducible forecast means the same frozen inputs (source SHA-256s), model version, configuration and random seed produce identical probabilities and identical bytes for each payload file. A byte-identical ZIP additionally requires fixed archive timestamps, file order and compression settings; the v0.1 demo ZIP embeds the write time, so its archive hash differs between runs while its payload hashes do not. The future seven-file handoff must pin those archive settings.
+A reproducible forecast means the same frozen inputs (source SHA-256s), model version, configuration and random seed produce identical probabilities and identical bytes for each payload file. A byte-identical ZIP additionally requires fixed archive timestamps, file order and compression settings; the v0.1 demo ZIP embeds the write time, so its archive hash differs between runs while its payload hashes do not. The V0.3.0 seven-file handoff pins those archive settings.
