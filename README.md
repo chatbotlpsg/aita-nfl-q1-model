@@ -76,7 +76,11 @@ python -m nfl_q1 model handoff --season 2026 --week 13 --slate SUN_LATE --sims 5
 python -m nfl_q1 model handoff --season 2026 --week 13 --all-slates --sims 500000        # every slate not yet kicked off
 python -m nfl_q1 model handoff --season 2026 --week 13 --full-week --sims 500000         # research archive
 python -m nfl_q1 model split-handoff --source handoffs/NFL_Q1_RESEARCH_2026_W13_31c105f35cb537b1.zip   # split a frozen weekly ZIP
+python -m nfl_q1 model qc --zip handoffs/2026/W13/<package>.zip   # MANDATORY pre-handoff data-gap check (exit 6 = do not hand off)
+python -m nfl_q1 model qc --dir handoffs/2026/W13               # check every package in a week
 ```
+
+- **Pre-handoff QC gate (`model qc`).** Read-only. Checks the exact seven-file set, CRC and SHA256SUMS; every game present on all four boards; the expected game count; complete contiguous 0.5-step ATS (-7.5..+7.5) and TOTAL (2.5..17.5) grids for both sides, identical across games; no blank probabilities or fair prices (except the tie price on the 2-way tie-push market); win+push+loss = 1; no push mass on half-point lines; HOME/AWAY complementarity; the ATS pick'em matches the winner board; monotone cover probabilities; DQ blocking flags and PMF sums; and kickoff state (OPEN/STARTED). `handoff` and `split-handoff` run it on every package they write and exit 6 on any failure. Market prices are absent from every package by design, and the report says so.
 
 - **Independent freeze per slate.** Prediction cutoff = the slate's first kickoff. Training uses only games that kicked off before the cutoff *and* finished (kickoff + 4.5 h) before the actual freeze time, so games still in progress and the target games are excluded. A slate whose first kickoff has passed is refused (`REFUSED_POST_KICKOFF`). M2 and 500,000 simulations are unchanged. No sportsbook price is read.
 - **Timestamps are separate and never backdated:** `build_started_at_utc`, `prediction_cutoff_utc`, `data_cutoff_utc`, `forecast_freeze_utc` (wall clock when simulation finished) and `package_created_at_utc`.

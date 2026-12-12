@@ -130,7 +130,7 @@ def _run_slates(args, data) -> int:
                                    only=tuple(args.slate) if args.slate else None)
         print(json.dumps([{"slate": r.slate_key, "zip": str(r.path.resolve()), "sha256": r.zip_sha256, "run_id": r.run_id,
                            "games": len(r.game_ids), "matchups": r.matchups, "provenance": r.provenance} for r in res], indent=2))
-        return 0
+        return _qc_gate([r.path for r in res])
     vs_path = pipeline.OUT / "validation_summary.json"
     if not vs_path.exists():
         print("REFUSED: run `python -m nfl_q1 model validate` first", file=sys.stderr)
@@ -139,7 +139,26 @@ def _run_slates(args, data) -> int:
     res = slates.generate_slate_handoffs(data, pipeline.load_config(), args.season, args.week, classes, args.sims,
                                          json.loads(vs_path.read_text()), index=index, windows=windows, log=log)
     print(json.dumps(res, indent=2, default=str))
-    return 0 if any(r["status"] == "WRITTEN" for r in res) else 4
+    written = [Path(r["path"]) for r in res if r["status"] == "WRITTEN" and r.get("path")]
+    if not written:
+        return 4
+    return _qc_gate(written)
+
+
+def _qc_gate(paths) -> int:
+    """Mandatory pre-handoff QC: every package must PASS before it goes to the Trading Agent."""
+    from .model.qc import qc_zip
+    bad = 0
+    for p in paths:
+        r = qc_zip(p)
+        print(f"QC {r['status']}: {Path(p).name} games={r.get('games')} boards={r.get('boards')}", file=sys.stderr)
+        for e in r["errors"]:
+            print(f"  ERROR {e}", file=sys.stderr)
+        bad += r["status"] != "PASS"
+    if bad:
+        print(f"QC FAILED for {bad} package(s): DO NOT hand off", file=sys.stderr)
+        return 6
+    return 0
 
 
 def _run_model(args) -> int:
@@ -148,6 +167,17 @@ def _run_model(args) -> int:
     log = lambda m: print(m, file=sys.stderr)
     if args.model_command == "slates":
         return _run_slates(args, None)
+    if args.model_command == "qc":
+        from .model.qc import qc_zip
+        paths = list(args.zip or []) + (sorted(args.dir.rglob("*.zip")) if args.dir else [])
+        if not paths:
+            print("REFUSED: give --zip or --dir", file=sys.stderr)
+            return 2
+        reports = [qc_zip(p) for p in paths]
+        print(json.dumps(reports if len(reports) > 1 else reports[0], indent=2))
+        for r in reports:
+            print(f"QC {r['status']}: {Path(r['zip']).name} games={r.get('games')} errors={len(r['errors'])}", file=sys.stderr)
+        return 0 if all(r["status"] == "PASS" for r in reports) else 6
     data = pipeline.load_inputs()
     if args.model_command == "tune":
         cfg = pipeline.tune(data, log=log)
@@ -299,6 +329,9 @@ def main():
     sp.add_argument("--parent-anchor-ref", help="Where that timestamp can be verified (commit URL, message link)")
     sp.add_argument("--no-reconcile", action="store_true", help="Skip schedule reconciliation (not recommended)")
     sp.add_argument("--windows", type=Path)
+    mq = msub.add_parser("qc", help="Quality-check frozen handoff ZIP(s) for data gaps before handing off (read-only)")
+    mq.add_argument("--zip", type=Path, action="append", help="ZIP to check (repeatable)")
+    mq.add_argument("--dir", type=Path, help="Check every ZIP under this folder")
     mh = msub.add_parser("handoff", help="DEFAULT WORKFLOW: freeze an independent handoff for one kickoff slate")
     mh.add_argument("--season", type=int, required=True)
     mh.add_argument("--week", type=int, required=True)
